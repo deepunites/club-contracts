@@ -1579,3 +1579,26 @@ front» — проверить на этом сценарии.
       лаунчеров (Steam, Battle.net) и их дочерние процессы (`steamwebhelper.exe`, `GenToolUpdater.exe`) считать игрой.
     - **Как проверить.** Гибрид, вход игрока → Steam → 10 минут без ввода: в журнале шелла нет `came to the shell
       during the game` с `input_ms` < 100, окно Steam не сворачивается. То же для Zero Hour через GenTool.
+
+## Шелл 1.0.33: установщик и WebView2, 2026-12-01 (п. 100)
+
+Ссылки — на `v1.0.33` (`80db846`). Отдельным файлом в `main`: `docs/shell-requests/2026-12-01-shell-1.0.33.md` (п. 98–100).
+
+100. **`ClubShellSetup-1.0.33.exe` не переустанавливается и не ставится заново: WebView2 не проходит проверку хеша**
+     [проверено в клубе]. P1, установщик (bundle WiX).
+    - **Что видно в клубе.** ПК-4, 01.12: `ClubShellSetup-1.0.33.exe /repair /quiet /norestart /log …` (файл релиза,
+      SHA256 `b3fafff3…0252ca` совпадает с `SHA256SUMS.txt`) завершается кодом `0x80091007`. В журнале:
+      `Hash mismatch for path: C:\ProgramData\Package Cache\.unverified\WebView2Runtime, expected: 88F03872…`,
+      `Failed to cache payload: WebView2Runtime`, повторы с той же ошибкой. Пакет WebView2 в bundle — скачиваемый:
+      Microsoft обновил файл по той же ссылке, а bundle сверяет его со старым хешем. На ПК при этом уже стоит
+      WebView2 Runtime 158.0.4370.45. Переустановить удалось только самим MSI (`ClubShell-1.0.33.msi` из релиза,
+      переименован в `agent-1.0.33.msi` — под этим именем он лежит в кеше установщика, иначе 1603 «SECREPAIR: Error
+      determining package source type»): `msiexec /fvamus agent-1.0.33.msi` → 3010.
+    - **Чем грозит.** Так же упадёт новая установка на ПК без WebView2 и любая переустановка/восстановление через
+      bundle, пока Microsoft держит по ссылке новый файл.
+    - **Что изменить.** WebView2 в bundle — либо пропускать, если Runtime уже стоит (условие `DetectCondition` по
+      версии из реестра `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+      `pv`), либо класть в bundle Evergreen Bootstrapper/Standalone с зафиксированным хешем, а не скачивать по
+      плавающей ссылке. Имя MSI в кеше — то же, что в релизе, чтобы восстановление из файла релиза работало.
+    - **Как проверить.** ПК с 1.0.33: `ClubShellSetup-<версия>.exe /repair /quiet` → код 0 или 3010; чистый ПК без
+      WebView2 — установка проходит; ПК без интернета, но с WebView2 — тоже.
